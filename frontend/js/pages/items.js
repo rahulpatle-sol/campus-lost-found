@@ -13,7 +13,7 @@ export function report(root,[type]){
   <label>Item title</label><input name="title" required placeholder="e.g. Black Boat earbuds"><div class="row"><div><label>Category</label><select name="category">${catOptions()}</select></div>
   <div><label>Date ${type==='lost'?'lost':'found'}</label><input name="date" type="date" required max="${new Date().toISOString().slice(0,10)}"></div></div>
   <label>Location</label><input name="location" required placeholder="Library, Block A, Canteen..."><label>Description</label><textarea name="description" rows="3" placeholder="Colour, brand, marks... (don't write private ID numbers)"></textarea>
-  <label>Photo (optional, max 5MB)</label><input name="image" type="file" accept="image/*"><br><button>Submit</button></form>`;
+  <label>Photo (optional, max 5MB; compressed automatically)</label><input name="image" type="file" accept="image/*"><br><button>Submit</button></form>`;
   root.querySelector('#f').onsubmit=guard(async e=>{
     const fd=new FormData(e.target);fd.append('type',type);
     if(!fd.get('image').size)fd.delete('image');

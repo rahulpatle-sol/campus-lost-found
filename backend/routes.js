@@ -1,5 +1,6 @@
 const router=require('express').Router(),bcrypt=require('bcryptjs'),jwt=require('jsonwebtoken'),multer=require('multer'),fs=require('fs'),path=require('path');
 const {User,Item,Claim,Notification}=require('./models');
+const sharp=require('sharp');
 const upload=multer({storage:multer.memoryStorage(),limits:{fileSize:5*1024*1024}});
 const w=f=>(req,res,next)=>Promise.resolve(f(req,res,next)).catch(next);
 const fail=(s,msg)=>{const e=new Error(msg);e.status=s;throw e};
@@ -15,13 +16,22 @@ const admin=(req,res,next)=>req.user.role==='admin'?next():res.status(403).json(
 
 async function saveImage(file){
   if(!file)return '';
-  if(process.env.CLOUDINARY_CLOUD_NAME&&process.env.CLOUDINARY_API_KEY){
+  const image=await sharp(file.buffer,{limitInputPixels:40000000}).rotate()
+    .resize({width:1280,height:1280,fit:'inside',withoutEnlargement:true})
+    .webp({quality:80,effort:4}).toBuffer();
+  const cloudinaryKeys=['CLOUDINARY_CLOUD_NAME','CLOUDINARY_API_KEY','CLOUDINARY_API_SECRET'];
+  const configured=cloudinaryKeys.filter(key=>process.env[key]);
+  if(configured.length&&configured.length!==cloudinaryKeys.length)
+    fail(503,'Image storage is not fully configured. Set all Cloudinary environment variables.');
+  if(configured.length===cloudinaryKeys.length){
     const c=require('cloudinary').v2;
     c.config({cloud_name:process.env.CLOUDINARY_CLOUD_NAME,api_key:process.env.CLOUDINARY_API_KEY,api_secret:process.env.CLOUDINARY_API_SECRET});
-    return new Promise((ok,no)=>c.uploader.upload_stream({folder:'campus-lost-found'},(e,r)=>e?no(e):ok(r.secure_url)).end(file.buffer));
+    return new Promise((ok,no)=>c.uploader.upload_stream({folder:'campus-lost-found',resource_type:'image',format:'webp'},(e,r)=>e?no(e):ok(r.secure_url)).end(image));
   }
-  const name=Date.now()+path.extname(file.originalname||'.jpg');
-  fs.writeFileSync(path.join(__dirname,'uploads',name),file.buffer);return '/uploads/'+name;
+  if(process.env.RENDER)fail(503,'Image storage is not configured. Set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET in Render.');
+  const name=Date.now()+'.webp',directory=path.join(__dirname,'uploads');
+  fs.mkdirSync(directory,{recursive:true});
+  fs.writeFileSync(path.join(directory,name),image);return '/uploads/'+name;
 }
 
 // smart matching: category + location + date + description words
