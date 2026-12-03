@@ -18,5 +18,5 @@ async function route(){
   try{await fn(root,params)}catch(e){if(e.status===401){state.user=null;location.hash='#/login'}else root.innerHTML=`<div class="card">⚠️ ${e.message}</div>`}
 }
 window.addEventListener('hashchange',route);
-try{state.user=await api('/auth/me')}catch{}
 route();
+try{state.user=await api('/auth/me');await route()}catch{}
