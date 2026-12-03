@@ -2,6 +2,19 @@ require('dotenv').config();
 const express=require('express'),mongoose=require('mongoose'),cookie=require('cookie-parser'),path=require('path'),bcrypt=require('bcryptjs');
 const {User}=require('./models');
 const app=express();
+const frontendOrigin=(process.env.FRONTEND_URL||'').replace(/\/$/,'');
+app.use((req,res,next)=>{
+  const origin=req.get('Origin');
+  if(origin&&origin===frontendOrigin){
+    res.setHeader('Access-Control-Allow-Origin',origin);
+    res.setHeader('Access-Control-Allow-Credentials','true');
+    res.setHeader('Access-Control-Allow-Methods','GET,POST,PATCH,DELETE,OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers','Content-Type');
+    res.setHeader('Vary','Origin');
+  }
+  if(req.method==='OPTIONS')return res.sendStatus(origin&&origin===frontendOrigin?204:403);
+  next();
+});
 app.use(express.json(),cookie());
 app.use('/uploads',express.static(path.join(__dirname,'uploads')));
 app.use('/api',require('./routes'));

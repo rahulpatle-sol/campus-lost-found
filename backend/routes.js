@@ -41,7 +41,8 @@ async function findMatches(item){
 }
 
 // ---- auth ----
-const setCookie=(res,u)=>res.cookie('token',jwt.sign({id:u._id},secret(),{expiresIn:'7d'}),{httpOnly:true,sameSite:'lax',maxAge:7*864e5});
+const cookieOptions=()=>({httpOnly:true,sameSite:process.env.FRONTEND_URL?'none':'lax',secure:!!process.env.FRONTEND_URL});
+const setCookie=(res,u)=>res.cookie('token',jwt.sign({id:u._id},secret(),{expiresIn:'7d'}),{...cookieOptions(),maxAge:7*864e5});
 const pub=u=>({id:u._id,name:u.name,email:u.email,enrollment:u.enrollment,role:u.role,verified:u.verified});
 router.post('/auth/register',w(async(req,res)=>{
   const {name,email,password,enrollment}=req.body;
@@ -56,7 +57,7 @@ router.post('/auth/login',w(async(req,res)=>{
   if(!u||!await bcrypt.compare(req.body.password||'',u.password))fail(400,'Invalid email or password');
   setCookie(res,u);res.json(pub(u));
 }));
-router.post('/auth/logout',(req,res)=>{res.clearCookie('token');res.json({ok:true})});
+router.post('/auth/logout',(req,res)=>{res.clearCookie('token',cookieOptions());res.json({ok:true})});
 router.get('/auth/me',auth,(req,res)=>res.json(pub(req.user)));
 
 // ---- items ----
